@@ -10,7 +10,7 @@ A multi-user to-do list web app built by **Team Omnitron** for the ATF Warm-Up E
 
 ## Features
 
-- **Accounts & Auth:** Email/password sign-up, sign-in, sign-out, session persistence across refreshes, and clear inline errors for empty inputs, wrong credentials, and duplicate emails. Signed-out visitors are redirected to the sign-in screen and cannot read any list data.
+- **Accounts & Auth:** Email/password sign-up, sign-in, sign-out, password reset by email, session persistence across refreshes, and clear inline errors for empty inputs, wrong credentials, and duplicate emails. Signed-out visitors are redirected to the sign-in screen and cannot read any list data.
 - **Lists:** Create, rename, and delete lists (with a confirmation dialog). Every list shows a live count of open items.
 - **Tasks:** Add, edit, toggle done/not done, and delete tasks. Completed tasks are struck through and moved below open items.
 - **Due Dates & Filters:** Optional due dates with overdue highlighting, `All / Open / Done` filters, and a one-click `Clear completed` button.
@@ -70,5 +70,5 @@ npx firebase-tools@latest deploy --only firestore:rules,hosting
 
 ## Known Issues
 
-- Drag-and-drop reordering and email password reset are not included in v1.
+- Drag-and-drop reordering is not included in v1.
 - A valid `.env.local` file with Firebase Web App keys is required for authentication and Firestore sync to work locally.

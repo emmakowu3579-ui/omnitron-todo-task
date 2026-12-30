@@ -5,21 +5,25 @@ import {
   Check,
   Pencil,
   Plus,
+  Search,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
-import { formatDueDate, isOverdue } from '../lib/dateUtils';
+import { formatDueDate, getOffsetDateISO, isOverdue } from '../lib/dateUtils';
 import type { ItemFilter, TodoItem, TodoList } from '../types/todo';
 
 interface TodoWorkspaceProps {
   list: TodoList | null;
   items: TodoItem[];
+  hasAnyLists?: boolean;
+  onCreateSampleList?: () => Promise<void>;
   onAddItem: (listId: string, text: string, dueDate: string | null) => Promise<void>;
   onUpdateItem: (
     itemId: string,
     updates: { text?: string; done?: boolean; dueDate?: string | null }
   ) => Promise<void>;
-  onDeleteItem: (itemId: string) => Promise<void>;
+  onDeleteItem: (item: TodoItem) => Promise<void>;
   onClearCompleted: (completedIds: string[]) => Promise<void>;
   onRequestDeleteList: (list: TodoList) => void;
 }
@@ -27,6 +31,8 @@ interface TodoWorkspaceProps {
 export function TodoWorkspace({
   list,
   items,
+  hasAnyLists = true,
+  onCreateSampleList,
   onAddItem,
   onUpdateItem,
   onDeleteItem,
@@ -35,10 +41,12 @@ export function TodoWorkspace({
 }: TodoWorkspaceProps) {
   const [newText, setNewText] = useState('');
   const [newDueDate, setNewDueDate] = useState('');
+  const [showDateChips, setShowDateChips] = useState(false);
   const [addError, setAddError] = useState('');
   const [adding, setAdding] = useState(false);
 
   const [filter, setFilter] = useState<ItemFilter>('all');
+  const [searchQuery, setSearchQuery] = useState('');
 
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [editText, setEditText] = useState('');
@@ -47,12 +55,16 @@ export function TodoWorkspace({
   const openItems = useMemo(() => items.filter((i) => !i.done), [items]);
   const doneItems = useMemo(() => items.filter((i) => i.done), [items]);
 
-  // Open items appear first, followed by done items at the bottom
   const visibleItems = useMemo(() => {
-    if (filter === 'open') return openItems;
-    if (filter === 'done') return doneItems;
-    return [...openItems, ...doneItems];
-  }, [filter, openItems, doneItems]);
+    let base: TodoItem[];
+    if (filter === 'open') base = openItems;
+    else if (filter === 'done') base = doneItems;
+    else base = [...openItems, ...doneItems];
+
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return base;
+    return base.filter((i) => i.text.toLowerCase().includes(q));
+  }, [filter, openItems, doneItems, searchQuery]);
 
   if (!list) {
     return (
@@ -63,6 +75,16 @@ export function TodoWorkspace({
             Select a list from the sidebar or create a new list to start adding
             your tasks.
           </p>
+          {!hasAnyLists && onCreateSampleList && (
+            <button
+              type="button"
+              className="btn btn-primary sample-btn"
+              onClick={() => void onCreateSampleList()}
+            >
+              <Sparkles size={16} aria-hidden="true" />
+              <span>Start with a sample list</span>
+            </button>
+          )}
         </div>
       </main>
     );
@@ -81,6 +103,7 @@ export function TodoWorkspace({
       await onAddItem(list.id, trimmed, newDueDate || null);
       setNewText('');
       setNewDueDate('');
+      setShowDateChips(false);
     } catch {
       setAddError('Could not add item. Please try again.');
     } finally {
@@ -130,7 +153,12 @@ export function TodoWorkspace({
         </button>
       </div>
 
-      <form onSubmit={handleAdd} className="add-item-form" noValidate>
+      <form
+        onSubmit={handleAdd}
+        className="add-item-form"
+        noValidate
+        onFocus={() => setShowDateChips(true)}
+      >
         <div className="add-item-inputs">
           <div className="add-item-text-wrap">
             <label htmlFor="new-item-input" className="visually-hidden">
@@ -163,15 +191,48 @@ export function TodoWorkspace({
               title="Optional due date"
             />
           </div>
-          <button
-            type="submit"
-            className="btn btn-primary"
-            disabled={adding}
-          >
+          <button type="submit" className="btn btn-primary" disabled={adding}>
             <Plus size={18} aria-hidden="true" />
             <span>Add task</span>
           </button>
         </div>
+
+        {showDateChips && (
+          <div className="quick-date-row" aria-label="Quick due date shortcuts">
+            <span className="quick-date-label">Quick due:</span>
+            <button
+              type="button"
+              className="quick-date-chip"
+              onClick={() => setNewDueDate(getOffsetDateISO(0))}
+            >
+              Today
+            </button>
+            <button
+              type="button"
+              className="quick-date-chip"
+              onClick={() => setNewDueDate(getOffsetDateISO(1))}
+            >
+              Tomorrow
+            </button>
+            <button
+              type="button"
+              className="quick-date-chip"
+              onClick={() => setNewDueDate(getOffsetDateISO(7))}
+            >
+              Next week
+            </button>
+            {newDueDate && (
+              <button
+                type="button"
+                className="quick-date-chip quick-date-clear"
+                onClick={() => setNewDueDate('')}
+              >
+                Clear date
+              </button>
+            )}
+          </div>
+        )}
+
         {addError && (
           <p className="field-error" role="alert">
             {addError}
@@ -204,15 +265,34 @@ export function TodoWorkspace({
           })}
         </div>
 
-        {doneItems.length > 0 && (
-          <button
-            type="button"
-            className="link-btn clear-completed-btn"
-            onClick={() => void onClearCompleted(doneItems.map((i) => i.id))}
-          >
-            Clear completed ({doneItems.length})
-          </button>
-        )}
+        <div className="filter-bar-right">
+          {items.length >= 4 && (
+            <div className="search-box">
+              <Search size={14} className="search-icon" aria-hidden="true" />
+              <label htmlFor="task-search" className="visually-hidden">
+                Search tasks in this list
+              </label>
+              <input
+                id="task-search"
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Filter…"
+                className="search-input"
+              />
+            </div>
+          )}
+
+          {doneItems.length > 0 && (
+            <button
+              type="button"
+              className="link-btn clear-completed-btn"
+              onClick={() => void onClearCompleted(doneItems.map((i) => i.id))}
+            >
+              Clear completed ({doneItems.length})
+            </button>
+          )}
+        </div>
       </div>
 
       {visibleItems.length === 0 ? (
@@ -220,9 +300,11 @@ export function TodoWorkspace({
           <p>
             {items.length === 0
               ? 'No tasks in this list yet. Add your first task above.'
-              : filter === 'open'
-                ? 'All caught up! No open tasks remaining.'
-                : 'No completed tasks yet.'}
+              : searchQuery.trim()
+                ? 'No tasks match your filter.'
+                : filter === 'open'
+                  ? 'All caught up! No open tasks remaining.'
+                  : 'No completed tasks yet.'}
           </p>
         </div>
       ) : (
@@ -304,7 +386,14 @@ export function TodoWorkspace({
                         className="todo-checkbox"
                         aria-label={`Mark "${item.text}" as ${item.done ? 'not done' : 'done'}`}
                       />
-                      <span className="todo-text-block">
+                      <span
+                        className="todo-text-block"
+                        onDoubleClick={(e) => {
+                          e.preventDefault();
+                          startEdit(item);
+                        }}
+                        title="Double-click to edit"
+                      >
                         <span className="todo-text">{item.text}</span>
                         {item.dueDate && (
                           <span
@@ -338,7 +427,7 @@ export function TodoWorkspace({
                       <button
                         type="button"
                         className="icon-btn icon-btn-sm icon-btn-danger"
-                        onClick={() => void onDeleteItem(item.id)}
+                        onClick={() => void onDeleteItem(item)}
                         aria-label={`Delete "${item.text}"`}
                         title="Delete task"
                       >
