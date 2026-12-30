@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
-import { CheckSquare, LogOut, Menu, Moon, Sun } from 'lucide-react';
+import { CheckSquare, LogOut, Menu, Moon, Sun, Undo2 } from 'lucide-react';
 import { AuthScreen } from './components/AuthScreen';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { Sidebar } from './components/Sidebar';
 import { TodoWorkspace } from './components/TodoWorkspace';
 import { useTheme } from './hooks/useTheme';
+import { getOffsetDateISO } from './lib/dateUtils';
 import { auth, isFirebaseConfigured } from './lib/firebase';
 import {
   addItem,
@@ -30,6 +31,8 @@ export function App() {
   const [selectedListId, setSelectedListId] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [pendingDeleteList, setPendingDeleteList] = useState<TodoList | null>(null);
+  const [deletedItem, setDeletedItem] = useState<TodoItem | null>(null);
+  const undoTimerRef = useRef<number | null>(null);
   const [dataError, setDataError] = useState('');
 
   useEffect(() => {
@@ -117,6 +120,40 @@ export function App() {
   const handleCreateList = async (name: string) => {
     const id = await createList(user.uid, name);
     setSelectedListId(id);
+  };
+
+  const handleCreateSampleList = async () => {
+    const listId = await createList(user.uid, 'Getting Started');
+    setSelectedListId(listId);
+    await addItem(user.uid, listId, 'Add your own task or set a due date', getOffsetDateISO(0));
+    await addItem(user.uid, listId, 'Double-click any task to edit it inline', getOffsetDateISO(2));
+    const doneId = await addItem(user.uid, listId, 'Create your Omnitron Tasks account', null);
+    await updateItem(user.uid, doneId, { done: true });
+  };
+
+  const handleDeleteItem = async (item: TodoItem) => {
+    await deleteItem(user.uid, item.id);
+    if (undoTimerRef.current) window.clearTimeout(undoTimerRef.current);
+    setDeletedItem(item);
+    undoTimerRef.current = window.setTimeout(() => {
+      setDeletedItem(null);
+    }, 5000);
+  };
+
+  const handleUndoDelete = async () => {
+    if (!deletedItem) return;
+    const itemToRestore = deletedItem;
+    setDeletedItem(null);
+    if (undoTimerRef.current) window.clearTimeout(undoTimerRef.current);
+    const newId = await addItem(
+      user.uid,
+      itemToRestore.listId,
+      itemToRestore.text,
+      itemToRestore.dueDate
+    );
+    if (itemToRestore.done) {
+      await updateItem(user.uid, newId, { done: true });
+    }
   };
 
   const handleConfirmDeleteList = async () => {
@@ -214,15 +251,31 @@ export function App() {
         <TodoWorkspace
           list={activeList}
           items={activeItems}
+          hasAnyLists={lists.length > 0}
+          onCreateSampleList={handleCreateSampleList}
           onAddItem={async (listId, text, dueDate) => {
             await addItem(user.uid, listId, text, dueDate);
           }}
           onUpdateItem={(itemId, updates) => updateItem(user.uid, itemId, updates)}
-          onDeleteItem={(itemId) => deleteItem(user.uid, itemId)}
+          onDeleteItem={handleDeleteItem}
           onClearCompleted={(ids) => clearCompletedItems(user.uid, ids)}
           onRequestDeleteList={setPendingDeleteList}
         />
       </div>
+
+      {deletedItem && (
+        <div className="undo-toast" role="status" aria-live="polite">
+          <span>Task deleted</span>
+          <button
+            type="button"
+            className="undo-toast-btn"
+            onClick={() => void handleUndoDelete()}
+          >
+            <Undo2 size={14} aria-hidden="true" />
+            <span>Undo</span>
+          </button>
+        </div>
+      )}
 
       <ConfirmDialog
         open={Boolean(pendingDeleteList)}

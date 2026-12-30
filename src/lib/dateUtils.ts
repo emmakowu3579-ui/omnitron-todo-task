@@ -9,6 +9,14 @@ export function getLocalTodayISO(now: Date = new Date()): string {
 }
 
 /**
+ * Returns a local YYYY-MM-DD date offset by a given number of days.
+ */
+export function getOffsetDateISO(daysFromNow: number, now: Date = new Date()): string {
+  const target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + daysFromNow);
+  return getLocalTodayISO(target);
+}
+
+/**
  * Returns true if an open item has a dueDate strictly earlier than today (local date).
  */
 export function isOverdue(
