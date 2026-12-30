@@ -2,7 +2,11 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthScreen } from '../components/AuthScreen';
-import { signInWithEmailAndPassword } from 'firebase/auth';
+import {
+  createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+} from 'firebase/auth';
 
 vi.mock('../lib/firebase', () => ({
   auth: {},
@@ -68,6 +72,40 @@ describe('AuthScreen', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       /invalid email or password/i
+    );
+  });
+
+  it('shows a clear error when the email already has an account', async () => {
+    vi.mocked(createUserWithEmailAndPassword).mockRejectedValueOnce({
+      code: 'auth/email-already-in-use',
+    });
+    const user = userEvent.setup();
+    render(<AuthScreen resolvedScheme="light" onToggleTheme={vi.fn()} />);
+
+    await user.click(screen.getByRole('button', { name: /create an account/i }));
+    await user.type(screen.getByLabelText(/email address/i), 'dev@omnitron.ai');
+    await user.type(screen.getByLabelText(/^password$/i), 'secret123');
+    await user.click(screen.getByRole('button', { name: /create account/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /account with this email already exists/i
+    );
+  });
+
+  it('sends a password reset link and confirms it on screen', async () => {
+    vi.mocked(sendPasswordResetEmail).mockResolvedValueOnce(undefined);
+    const user = userEvent.setup();
+    render(<AuthScreen resolvedScheme="light" onToggleTheme={vi.fn()} />);
+
+    await user.type(screen.getByLabelText(/email address/i), 'dev@omnitron.ai');
+    await user.click(screen.getByRole('button', { name: /forgot password/i }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      /reset link sent to dev@omnitron\.ai/i
+    );
+    expect(sendPasswordResetEmail).toHaveBeenCalledWith(
+      expect.anything(),
+      'dev@omnitron.ai'
     );
   });
 });
