@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import {
   createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
 } from 'firebase/auth';
 import { CheckSquare, Eye, EyeOff, Moon, Sun } from 'lucide-react';
@@ -22,6 +23,7 @@ export function AuthScreen({ resolvedScheme, onToggleTheme }: AuthScreenProps) {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<AuthFieldErrors>({});
+  const [infoMessage, setInfoMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const emailRef = useRef<HTMLInputElement>(null);
@@ -30,6 +32,31 @@ export function AuthScreen({ resolvedScheme, onToggleTheme }: AuthScreenProps) {
   const switchMode = (nextMode: 'login' | 'signup') => {
     setMode(nextMode);
     setErrors({});
+    setInfoMessage('');
+  };
+
+  const handlePasswordReset = async () => {
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setInfoMessage('');
+      setErrors({ email: 'Enter your email address above to receive a reset link.' });
+      emailRef.current?.focus();
+      return;
+    }
+    if (!auth || !isFirebaseConfigured) {
+      setErrors({ form: 'Firebase is not configured yet.' });
+      return;
+    }
+    setErrors({});
+    setSubmitting(true);
+    try {
+      await sendPasswordResetEmail(auth, trimmedEmail);
+      setInfoMessage(`Password reset link sent to ${trimmedEmail}. Check your inbox.`);
+    } catch (err) {
+      setErrors({ form: mapFirebaseAuthError(err, 'login') });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -123,6 +150,12 @@ export function AuthScreen({ resolvedScheme, onToggleTheme }: AuthScreenProps) {
             </div>
           )}
 
+          {infoMessage && (
+            <div className="alert-banner alert-success" role="status">
+              {infoMessage}
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} noValidate className="auth-form">
             <div className="field">
               <label htmlFor="auth-email" className="field-label">
@@ -157,9 +190,21 @@ export function AuthScreen({ resolvedScheme, onToggleTheme }: AuthScreenProps) {
             </div>
 
             <div className="field">
-              <label htmlFor="auth-password" className="field-label">
-                Password
-              </label>
+              <div className="field-label-row">
+                <label htmlFor="auth-password" className="field-label">
+                  Password
+                </label>
+                {mode === 'login' && (
+                  <button
+                    type="button"
+                    className="link-btn forgot-link"
+                    onClick={() => void handlePasswordReset()}
+                    disabled={submitting}
+                  >
+                    Forgot password?
+                  </button>
+                )}
+              </div>
               <div className="password-wrapper">
                 <input
                   ref={passwordRef}
