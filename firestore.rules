@@ -1,0 +1,161 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures
+// for the multi-user Omnitron To-Do List application (Cloud Firestore
+// Standard Edition):
+//
+// Collection: users/{userId}/lists/{listId}
+// Document ID: {listId} (auto-generated or client-generated document ID)
+// Ownership: Strictly scoped to authenticated user where request.auth.uid == userId
+// Fields (all required; no extraneous fields permitted):
+//   - name: string (required, 1..100 chars, must contain at least one non-whitespace char)
+//   - createdAt: timestamp (required, immutable after creation)
+//   - updatedAt: timestamp (required)
+//
+// Collection: users/{userId}/items/{itemId}
+// Document ID: {itemId} (auto-generated or client-generated document ID)
+// Ownership: Strictly scoped to authenticated user where request.auth.uid == userId
+// Fields (all required; no extraneous fields permitted):
+//   - listId: string (required, 1..128 chars, valid single doc ID, immutable after creation;
+//             on create, referenced list must exist at users/{userId}/lists/{listId})
+//   - text: string (required, 1..500 chars, must contain at least one non-whitespace char)
+//   - done: bool (required)
+//   - dueDate: null | string (required key; either null or YYYY-MM-DD format)
+//   - createdAt: timestamp (required, immutable after creation)
+//   - updatedAt: timestamp (required)
+//
+// All other paths (including users/{userId} itself) are denied by default.
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request comes from an authenticated user
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the path scoped by userId
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Verify document contains all required fields and no extraneous fields
+    function hasExactFields(data, fields) {
+      return data.keys().hasAll(fields) && data.keys().hasOnly(fields);
+    }
+
+    // Verify specified immutable fields were not added, removed, or modified on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate a non-empty, non-whitespace string within [minLen, maxLen]
+    function isNonEmptyString(val, minLen, maxLen) {
+      return val is string &&
+             val.size() >= minLen &&
+             val.size() <= maxLen &&
+             val.matches('[\\s\\S]*\\S[\\s\\S]*');
+    }
+
+    // Validate a safe single Firestore document ID (no path separators or dot segments)
+    function isValidDocId(val, minLen, maxLen) {
+      return val is string &&
+             val.size() >= minLen &&
+             val.size() <= maxLen &&
+             val != '.' &&
+             val != '..' &&
+             val.matches('^[^/]+$');
+    }
+
+    // Validate dueDate is either null or a YYYY-MM-DD formatted date string
+    function isValidDueDate(val) {
+      return val == null ||
+             (val is string && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'));
+    }
+
+    // Verify the parent list exists under the same user
+    function parentListExists(userId, listId) {
+      return exists(/databases/$(database)/documents/users/$(userId)/lists/$(listId));
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update rules)
+    // ===============================================================
+
+    function isValidListDoc(data) {
+      return hasExactFields(data, ['name', 'createdAt', 'updatedAt']) &&
+             isNonEmptyString(data.name, 1, 100) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidItemDoc(data) {
+      return hasExactFields(data, ['listId', 'text', 'done', 'dueDate', 'createdAt', 'updatedAt']) &&
+             isValidDocId(data.listId, 1, 128) &&
+             isNonEmptyString(data.text, 1, 500) &&
+             data.done is bool &&
+             isValidDueDate(data.dueDate) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /users/{userId}/lists/{listId} {
+      // Owner-only read (covers both get and list queries)
+      allow read: if isOwner(userId);
+
+      // Owner-only create with strict schema and type validation
+      allow create: if isOwner(userId) &&
+                       isValidListDoc(request.resource.data);
+
+      // Owner-only update with full schema re-validation and immutable createdAt
+      allow update: if isOwner(userId) &&
+                       isValidListDoc(request.resource.data) &&
+                       areImmutableFieldsUnchanged(['createdAt']) &&
+                       request.resource.data.createdAt == resource.data.createdAt;
+
+      // Owner-only delete (compatible with writeBatch deleting list + items together)
+      allow delete: if isOwner(userId);
+    }
+
+    match /users/{userId}/items/{itemId} {
+      // Owner-only read (covers both get and list queries)
+      allow read: if isOwner(userId);
+
+      // Owner-only create with strict schema validation and parent list existence check
+      allow create: if isOwner(userId) &&
+                       isValidItemDoc(request.resource.data) &&
+                       parentListExists(userId, request.resource.data.listId);
+
+      // Owner-only update with full schema re-validation and immutable listId & createdAt
+      allow update: if isOwner(userId) &&
+                       isValidItemDoc(request.resource.data) &&
+                       areImmutableFieldsUnchanged(['listId', 'createdAt']) &&
+                       request.resource.data.listId == resource.data.listId &&
+                       request.resource.data.createdAt == resource.data.createdAt;
+
+      // Owner-only delete (compatible with writeBatch deleting list + items together)
+      allow delete: if isOwner(userId);
+    }
+
+    // ===============================================================
+    // Default Deny-All Fallback
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
