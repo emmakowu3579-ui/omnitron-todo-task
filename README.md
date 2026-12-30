@@ -1,84 +1,74 @@
-# Omnitron Tasks — ATF Warm-Up To-Do List Web App
+# Omnitron Tasks
 
-Built by **Team Omnitron AI** for the ATF AI Challenge Warm-Up Exercise.
+A multi-user to-do list web app built by **Team Omnitron** for the ATF Warm-Up Exercise. Users can create private accounts, manage multiple lists, track open and completed tasks, set due dates, and sync changes across devices in real time.
 
-## What Was Built
+## Live App & Test Account
 
-A secure, responsive, cloud-synced To-Do List web application with user accounts:
+- **Live URL:** `https://omnitron-todo-task.web.app` *(update once deployed)*
+- **Test Account Email:** *(added after deployment)*
+- **Test Account Password:** *(added after deployment)*
 
-- **Authentication:** Email/password sign-up, login, logout, persistent sessions across page refreshes, protected workspace (signed-out visitors are routed directly to sign-in with zero data loaded), and clear validation/error messages for empty fields, wrong credentials, and duplicate accounts.
-- **Lists:** Create, rename, and delete lists (with a native `<dialog>` confirmation modal) and live **open item count** badges on every list.
-- **Items:** Add, edit, toggle done/not done, and delete items. Completed items are visually struck through, muted, and sorted below open items.
-- **Stretch Goals Implemented:**
-  - **Due dates** on items with automatic **overdue** highlighting
-  - **Filter bar** (`All`, `Open`, `Done`) + **Clear completed** action
-  - **Dark mode** (follows system preference by default with a persistent light/dark toggle)
-  - **Keyboard & screen-reader accessibility** (skip links, semantic landmarks, native `<dialog>`, ARIA labels)
-  - **Automated tests & GitHub Actions CI** (`vitest` + Testing Library + lint + build on every push/PR)
+## Features
 
-## Tech Stack & Hosting
+- **Accounts & Auth:** Email/password sign-up, sign-in, sign-out, session persistence across refreshes, and clear inline errors for empty inputs, wrong credentials, and duplicate emails. Signed-out visitors are redirected to the sign-in screen and cannot read any list data.
+- **Lists:** Create, rename, and delete lists (with a confirmation dialog). Every list shows a live count of open items.
+- **Tasks:** Add, edit, toggle done/not done, and delete tasks. Completed tasks are struck through and moved below open items.
+- **Due Dates & Filters:** Optional due dates with overdue highlighting, `All / Open / Done` filters, and a one-click `Clear completed` button.
+- **Theme & Accessibility:** Respects system light/dark mode with a manual toggle, keyboard-navigable controls, semantic landmarks, and responsive mobile/desktop layout.
+
+## Stack & Hosting
 
 - **Frontend:** React 19, TypeScript, Vite, Lucide Icons
-- **Authentication:** Firebase Authentication (Email/Password — passwords are salted and hashed by Firebase Auth, never stored in plain text)
-- **Database & Security:** Cloud Firestore (`users/{userId}/lists` and `users/{userId}/items`) protected by strict server-side `firestore.rules` enforcing path-based per-user isolation, schema validation, immutable fields, and default deny-all
-- **Hosting:** Firebase Hosting (public HTTPS URL)
-- **Testing & CI:** Vitest, React Testing Library, GitHub Actions
-
-## Live URL & Judge Test Account
-
-- **Live URL:** `<ADD_YOUR_FIREBASE_HOSTING_URL_HERE>`
-- **Test Account Email:** `<ADD_TEST_ACCOUNT_EMAIL_HERE>`
-- **Test Account Password:** `<ADD_TEST_ACCOUNT_PASSWORD_HERE>`
+- **Auth & Database:** Firebase Authentication (Email/Password) and Cloud Firestore
+- **Security:** Per-user Firestore rules under `users/{userId}/lists` and `users/{userId}/items` with default deny-all, field validation, and immutable timestamps (`firestore.rules`). Passwords are handled and hashed by Firebase Auth; secrets are kept in `.env.local` (git-ignored).
+- **Hosting:** Firebase Hosting (HTTPS)
+- **Testing & CI:** Vitest, React Testing Library, Oxlint, GitHub Actions
 
 ## Running Locally
 
-### Prerequisites
+### Requirements
 - Node.js 20+ and npm
-- A Firebase project with **Authentication (Email/Password)** and **Cloud Firestore** enabled
+- A Firebase project with **Email/Password Authentication** and **Cloud Firestore** enabled
 
-### Setup Steps
-1. Clone the repository and install dependencies:
-   ```bash
-   git clone <YOUR_REPO_URL>
-   cd omnitron-todo
-   npm install
-   ```
-2. Configure environment variables (never commit `.env.local`):
-   ```bash
-   cp .env.example .env.local
-   ```
-   Fill in your Firebase Web App credentials in `.env.local` (from Firebase Console → Project Settings → Your apps).
-3. Start the local dev server:
-   ```bash
-   npm run dev
-   ```
-4. Run lint, automated tests, and production build:
-   ```bash
-   npm run lint
-   npm test
-   npm run build
-   ```
+### Setup
+```bash
+git clone https://github.com/emmakowu3579-ui/omnitron-todo-task.git
+cd omnitron-todo-task
+npm install
+```
 
-## Deploying to Firebase Hosting
+Copy the environment template and add your Firebase Web App credentials:
+```bash
+cp .env.example .env.local
+```
 
-1. Log in to Firebase CLI and select your project:
-   ```bash
-   npx firebase-tools@latest login
-   npx firebase-tools@latest use --add
-   ```
-2. Deploy Firestore security rules, Auth config, and Hosting:
-   ```bash
-   npm run build
-   npx firebase-tools@latest deploy --only firestore:rules,hosting
-   ```
+Start the dev server:
+```bash
+npm run dev
+```
 
-## Team Git Workflow (`main` & `development`)
+### Checks & Build
+```bash
+npm run lint
+npm test
+npm run build
+```
 
-This repository follows a structured branching workflow:
-- `main`: Production-ready code deployed to the live URL.
-- `development`: Integration branch where feature branches (`feat/auth-and-routing`, `feat/lists-and-items`, `feat/ui-darkmode-a11y`, `feat/security-rules-and-ci`) are reviewed and merged before releasing to `main`.
+## Deployment (Firebase Hosting)
 
-## Known Issues & Limitations
+```bash
+npx firebase-tools@latest login
+npx firebase-tools@latest use omnitron-todo-task
+npm run build
+npx firebase-tools@latest deploy --only firestore:rules,hosting
+```
 
-- Password reset by email and drag-and-drop reordering were deferred to keep the core app focused and reliable.
-- Requires Firebase environment variables in `.env.local` (or CI build secrets) before building for production.
+## Branching Workflow
+
+- `main` — stable production branch deployed to Firebase Hosting
+- `development` — integration branch where team feature branches are reviewed and merged via Pull Requests before releasing to `main`
+
+## Known Issues
+
+- Drag-and-drop reordering and email password reset are not included in v1.
+- A valid `.env.local` file with Firebase Web App keys is required for authentication and Firestore sync to work locally.
