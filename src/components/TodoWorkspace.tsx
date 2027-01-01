@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { formatDueDate, getOffsetDateISO, isOverdue } from '../lib/dateUtils';
 import type { ItemFilter, TodoItem, TodoList } from '../types/todo';
+import { ListProgressBar } from './ListProgressBar';
 
 interface TodoWorkspaceProps {
   list: TodoList | null;
@@ -152,6 +153,8 @@ export function TodoWorkspace({
           <span>Delete list</span>
         </button>
       </div>
+
+      <ListProgressBar items={items} />
 
       <form
         onSubmit={handleAdd}

@@ -55,7 +55,8 @@ describe('TodoWorkspace', () => {
 
     expect(screen.getByRole('heading', { name: 'Sprint Tasks' })).toBeInTheDocument();
     expect(screen.getByText(/1 open item/i)).toBeInTheDocument();
-    expect(screen.getByText(/overdue/i)).toBeInTheDocument();
+    expect(screen.getByText(/^overdue \(/i)).toBeInTheDocument();
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '50');
 
     // Filter to Done only
     await user.click(screen.getByRole('button', { name: /done/i }));
