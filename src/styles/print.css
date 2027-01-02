@@ -1,0 +1,31 @@
+/* Clean print stylesheet so users can print any task list neatly */
+@media print {
+  .app-header,
+  .sidebar,
+  .sidebar-backdrop,
+  .add-item-form,
+  .filter-bar,
+  .todo-actions,
+  .workspace-header button {
+    display: none !important;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .app-body {
+    display: block !important;
+  }
+
+  .workspace {
+    max-width: 100% !important;
+    padding: 0 !important;
+  }
+
+  .todo-item {
+    border: 1px solid #cccccc !important;
+    break-inside: avoid;
+  }
+}
